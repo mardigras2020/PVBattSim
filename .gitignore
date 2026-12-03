@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+credential.json
+
+# Local meter exports and generated reports contain household energy data.
+SimData/*.json
+daily.csv
+hourly.csv
+ergebnisse.txt

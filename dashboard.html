@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PV Battery Dashboard</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #10151d;
+      --panel: #19212c;
+      --panel-soft: #1e2936;
+      --border: #2b3746;
+      --text: #edf3fa;
+      --muted: #9aaabd;
+      --green: #63d6a1;
+      --blue: #70a9ff;
+      --orange: #ffb765;
+      --purple: #c2a0ff;
+      --red: #ff8585;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--page);
+      color: var(--text);
+      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    button, input, select { font: inherit; }
+
+    .page {
+      width: min(1440px, 100%);
+      margin: 0 auto;
+      padding: 28px clamp(16px, 3vw, 40px) 48px;
+    }
+
+    .topbar, .heading, .toolbar, .card-top, .chart-heading, .file-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .topbar { margin-bottom: 32px; }
+    .brand { display: flex; align-items: center; gap: 11px; font-weight: 700; }
+    .brand-mark {
+      display: grid;
+      width: 38px;
+      height: 38px;
+      place-items: center;
+      border-radius: 12px;
+      background: #263b35;
+      color: var(--green);
+      font-size: 20px;
+    }
+
+    .local-tag, .pill {
+      padding: 5px 10px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: .03em;
+    }
+
+    .heading { align-items: flex-end; margin-bottom: 22px; }
+    h1 { margin: 0; font-size: clamp(26px, 3vw, 36px); letter-spacing: -.035em; }
+    .subtitle { margin: 6px 0 0; color: var(--muted); }
+    .file-button, .nav-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 42px;
+      padding: 0 15px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--panel-soft);
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .file-button { border-color: #34795f; background: #1c4939; color: #d7ffec; font-weight: 650; }
+    .file-button:hover { background: #245c46; }
+    .nav-button { min-width: 42px; padding: 0 12px; }
+    .file-button:focus-visible, .nav-button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--green);
+      outline-offset: 2px;
+    }
+
+    .panel, .metric, .chart-card {
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--panel);
+    }
+
+    .toolbar {
+      flex-wrap: wrap;
+      padding: 18px;
+      margin-bottom: 20px;
+    }
+
+    .controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+    .field { display: grid; gap: 6px; min-width: 150px; }
+    .field label { color: var(--muted); font-size: 12px; }
+    .field input, .field select {
+      width: 100%;
+      height: 40px;
+      padding: 0 11px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: #111923;
+      color: var(--text);
+    }
+
+    .field input:disabled, .field select:disabled, button:disabled {
+      opacity: .48;
+      cursor: not-allowed;
+    }
+
+    .date-controls { display: flex; gap: 8px; align-items: flex-end; }
+    #dateField { min-width: 170px; }
+    .status { flex: 1 1 100%; min-height: 21px; color: var(--muted); font-size: 13px; }
+    .status.error { color: var(--red); }
+
+    .summary-section { margin: 4px 0 20px; }
+    .summary-section-title { margin: 0 0 10px 2px; font-size: 16px; }
+    .summary-section .metrics { margin-bottom: 0; }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .metric { padding: 17px 18px; }
+    .metric-label { color: var(--muted); font-size: 13px; }
+    .metric-value { margin-top: 9px; font-size: clamp(22px, 2.5vw, 30px); font-weight: 700; letter-spacing: -.03em; }
+    .metric-note { margin-top: 3px; color: var(--muted); font-size: 12px; }
+    .metric.generated .metric-value { color: var(--green); }
+    .metric.consumed .metric-value { color: var(--blue); }
+    .metric.grid .metric-value { color: var(--orange); }
+    .metric.savings .metric-value { color: var(--purple); }
+
+    .charts {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+    }
+
+    .chart-card { min-width: 0; padding: 18px; }
+    .chart-heading { align-items: flex-start; margin-bottom: 8px; }
+    h2 { margin: 0; font-size: 16px; }
+    .chart-description { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .chart-wrap { position: relative; width: 100%; height: 310px; }
+    canvas { display: block; width: 100%; height: 100%; }
+    .legend { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 8px; color: var(--muted); font-size: 12px; }
+    .legend-item { display: inline-flex; align-items: center; gap: 7px; }
+    .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .footer-note { margin: 16px 2px 0; color: var(--muted); font-size: 12px; }
+
+    @media (max-width: 900px) {
+      .charts { grid-template-columns: 1fr; }
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 560px) {
+      .page { padding-top: 18px; }
+      .topbar { margin-bottom: 23px; }
+      .heading { align-items: flex-start; flex-direction: column; }
+      .local-tag { font-size: 10px; }
+      .toolbar { padding: 14px; }
+      .controls { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+      .field { min-width: 0; }
+      .date-controls { grid-column: 1 / -1; }
+      #dateField { flex: 1; min-width: 0; }
+      .metrics { gap: 9px; }
+      .metric { padding: 13px; }
+      .chart-card { padding: 14px; }
+      .chart-wrap { height: 260px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">☀</span><span>PV Battery</span></div>
+      <span class="local-tag">LOCAL FILE · PROCESSED IN YOUR BROWSER</span>
+    </div>
+
+    <section class="heading" aria-labelledby="page-title">
+      <div>
+        <h1 id="page-title">Energy overview</h1>
+        <p class="subtitle">Explore solar production, household use and battery savings.</p>
+      </div>
+      <label class="file-button" for="jsonFile">Choose simulation JSON</label>
+      <input id="jsonFile" type="file" accept=".json,application/json" hidden>
+    </section>
+
+    <section class="summary-section" aria-label="Full dataset totals">
+      <h2 class="summary-section-title">Full dataset totals</h2>
+      <div class="metrics">
+        <article class="metric generated">
+          <div class="metric-label">Solar generated</div>
+          <div class="metric-value" id="allSolarGenerated">—</div>
+          <div class="metric-note">kWh across full data set</div>
+        </article>
+        <article class="metric consumed">
+          <div class="metric-label">Energy consumed</div>
+          <div class="metric-value" id="allConsumed">—</div>
+          <div class="metric-note">kWh across full data set</div>
+        </article>
+        <article class="metric grid">
+          <div class="metric-label">Grid import</div>
+          <div class="metric-value" id="allGridImport">—</div>
+          <div class="metric-note">kWh across full data set</div>
+        </article>
+        <article class="metric savings">
+          <div class="metric-label">Estimated savings</div>
+          <div class="metric-value" id="allSavings">—</div>
+          <div class="metric-note" id="allSavingsNote">Battery energy used × electricity price</div>
+        </article>
+        <article class="metric savings">
+          <div class="metric-label">Energy from battery</div>
+          <div class="metric-value" id="allBatteryEnergy">—</div>
+          <div class="metric-note">kWh supplied to consumption</div>
+        </article>
+        <article class="metric consumed">
+          <div class="metric-label">Battery cycles</div>
+          <div class="metric-value" id="allBatteryCycles">—</div>
+          <div class="metric-note">Equivalent full cycles</div>
+        </article>
+        <article class="metric generated">
+          <div class="metric-label">Feed to grid</div>
+          <div class="metric-value" id="allFeedToGrid">—</div>
+          <div class="metric-note">kWh of surplus solar exported</div>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel toolbar" aria-label="Dashboard controls">
+      <div class="controls">
+        <div class="field">
+          <label for="capacity">Battery capacity (kWh)</label>
+          <input id="capacity" type="number" min="0.1" max="1000" step="0.1" value="7.5" disabled>
+        </div>
+        <div class="field">
+          <label for="price">Electricity price (€/kWh)</label>
+          <input id="price" type="number" min="0" max="1000" step="0.01" value="0.25" disabled>
+        </div>
+        <div class="field">
+          <label for="period">View</label>
+          <select id="period" disabled>
+            <option value="day">Day</option>
+            <option value="month">Month</option>
+            <option value="year">Year</option>
+          </select>
+        </div>
+        <div class="date-controls">
+          <button id="previous" class="nav-button" type="button" aria-label="Previous period" disabled>‹</button>
+          <div class="field" id="dateField">
+            <label for="selectedDate">Selected date</label>
+            <input id="selectedDate" type="date" disabled>
+          </div>
+          <button id="next" class="nav-button" type="button" aria-label="Next period" disabled>›</button>
+        </div>
+      </div>
+      <div id="status" class="status" role="status" aria-live="polite">Choose SimData.json or SimDataGrouped.json to begin. No data leaves this browser.</div>
+    </section>
+
+    <section class="metrics" aria-label="Selected period totals">
+      <article class="metric generated">
+        <div class="metric-label">Solar generated</div>
+        <div class="metric-value" id="generatedTotal">—</div>
+        <div class="metric-note">kWh in selected period</div>
+      </article>
+      <article class="metric consumed">
+        <div class="metric-label">Energy consumed</div>
+        <div class="metric-value" id="consumedTotal">—</div>
+        <div class="metric-note">kWh in selected period</div>
+      </article>
+      <article class="metric grid">
+        <div class="metric-label">Grid import</div>
+        <div class="metric-value" id="gridTotal">—</div>
+        <div class="metric-note">kWh in selected period</div>
+      </article>
+      <article class="metric savings">
+        <div class="metric-label">Estimated savings</div>
+        <div class="metric-value" id="savingsTotal">—</div>
+        <div class="metric-note" id="savingsNote">Battery energy used × electricity price</div>
+      </article>
+      <article class="metric savings">
+        <div class="metric-label">Energy from battery</div>
+        <div class="metric-value" id="batteryEnergyTotal">—</div>
+        <div class="metric-note">kWh supplied to consumption</div>
+      </article>
+      <article class="metric consumed">
+        <div class="metric-label">Battery cycles</div>
+        <div class="metric-value" id="batteryCyclesTotal">—</div>
+        <div class="metric-note">Equivalent full cycles</div>
+      </article>
+      <article class="metric generated">
+        <div class="metric-label">Feed to grid</div>
+        <div class="metric-value" id="feedToGridTotal">—</div>
+        <div class="metric-note">kWh of surplus solar exported</div>
+      </article>
+    </section>
+
+    <section class="charts" aria-label="Energy charts">
+      <article class="chart-card">
+        <div class="chart-heading">
+          <div>
+            <h2 id="energyTitle">Energy flows</h2>
+            <p class="chart-description" id="energyDescription">Consumption sources are stacked; battery charge is separate and grid export is below zero.</p>
+          </div>
+          <span class="pill">kWh</span>
+        </div>
+        <div class="chart-wrap"><canvas id="energyChart" aria-label="Bar chart of energy used from grid, solar and battery, energy stored in the battery, and grid export"></canvas></div>
+        <div class="legend" aria-hidden="true">
+          <span class="legend-item"><i class="legend-dot" style="background:var(--orange)"></i>Energy used from grid</span>
+          <span class="legend-item"><i class="legend-dot" style="background:var(--green)"></i>Energy used from solar</span>
+          <span class="legend-item"><i class="legend-dot" style="background:var(--purple)"></i>Energy used from battery</span>
+          <span class="legend-item"><i class="legend-dot" style="background:var(--blue)"></i>Energy to battery</span>
+          <span class="legend-item"><i class="legend-dot" style="background:#ef8fcb"></i>Feed to grid (negative)</span>
+        </div>
+      </article>
+      <article class="chart-card">
+        <div class="chart-heading">
+          <div>
+            <h2>Battery state of charge</h2>
+            <p class="chart-description">Simulated charge level over the selected period.</p>
+          </div>
+          <span class="pill">kWh</span>
+        </div>
+        <div class="chart-wrap"><canvas id="socChart" aria-label="Bar chart of simulated battery state of charge"></canvas></div>
+        <div class="legend" aria-hidden="true">
+          <span class="legend-item"><i class="legend-dot" style="background:var(--purple)"></i>State of charge</span>
+          <span class="legend-item"><i class="legend-dot" style="background:#738093"></i>Capacity</span>
+        </div>
+      </article>
+    </section>
+    <p class="footer-note">Savings are an estimate based on battery energy delivered to consumption and the price entered above. Battery simulation uses 90% charge/discharge efficiency and the existing 2.0 / 0.8 kWh-per-hour charge/discharge limits.</p>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const byId = (id) => document.getElementById(id);
+      const colors = {
+        grid: "#ffb765",
+        battery: "#c2a0ff",
+        solarUsed: "#63d6a1",
+        batteryCharge: "#70a9ff",
+        feedToGrid: "#ef8fcb",
+        axis: "#8291a3",
+        gridline: "#2b3746"
+      };
+      const DISCHARGE_EFFICIENCY = 0.9;
+      const state = { intervals: [], days: {}, fileName: "" };
+      const controls = ["capacity", "price", "period", "selectedDate", "previous", "next"];
+
+      function setStatus(message, isError) {
+        const status = byId("status");
+        status.textContent = message;
+        status.classList.toggle("error", Boolean(isError));
+      }
+
+      function recordValue(record) {
+        let raw;
+        if (Object.prototype.hasOwnProperty.call(record, "mean_value")) raw = record.mean_value;
+        else if (Object.prototype.hasOwnProperty.call(record, "_value")) raw = record._value;
+        else if (Object.prototype.hasOwnProperty.call(record, "max_value")) raw = record.max_value;
+        const value = Number(raw);
+        return raw === null || raw === undefined || raw === "" || !Number.isFinite(value) ? null : value;
+      }
+
+      function recordTime(record) {
+        const raw = record._time || record.time;
+        if (raw === null || raw === undefined || raw === "") return null;
+        if (typeof raw === "number" || (typeof raw === "string" && /^\d+(\.\d+)?$/.test(raw))) {
+          const number = Number(raw);
+          const milliseconds = number > 1e12 ? number : number * 1000;
+          return Number.isFinite(milliseconds) ? milliseconds : null;
+        }
+        const parsed = Date.parse(raw);
+        return Number.isFinite(parsed) ? parsed : null;
+      }
+
+      function dateKey(milliseconds) {
+        return new Date(milliseconds).toISOString().slice(0, 10);
+      }
+
+      function parseRecords(records) {
+        if (!Array.isArray(records)) throw new Error("The selected JSON must contain an array of records.");
+        const series = { gen: [], cons: [] };
+        for (const record of records) {
+          if (!record || typeof record !== "object") continue;
+          const measurement = String(record._measurement || "");
+          const kind = measurement.includes("2_8_0") ? "gen" : measurement.includes("1_8_0") ? "cons" : null;
+          if (!kind) continue;
+          const time = recordTime(record);
+          const value = recordValue(record);
+          if (time !== null && value !== null) series[kind].push({ time, value });
+        }
+
+        const times = new Map();
+        for (const kind of ["gen", "cons"]) {
+          series[kind].sort((a, b) => a.time - b.time);
+          for (let i = 1; i < series[kind].length; i++) {
+            const previous = series[kind][i - 1];
+            const current = series[kind][i];
+            const delta = Math.max(0, current.value - previous.value);
+            if (!times.has(previous.time)) times.set(previous.time, { gen: 0, cons: 0 });
+            times.get(previous.time)[kind] += delta;
+          }
+        }
+        return Array.from(times, ([time, energy]) => ({ time, ...energy }))
+          .sort((a, b) => a.time - b.time);
+      }
+
+      function simulate(intervals, capacity) {
+        const days = {};
+        const output = [];
+        let soc = 0;
+        const chargeEfficiency = 0.9;
+        const maxChargePerHour = 2;
+        const maxDischargePerHour = 0.8;
+
+        function getDay(key) {
+          if (!days[key]) days[key] = { generated: 0, consumed: 0, grid: 0, battery: 0, solarUsed: 0, batteryCharge: 0, feedToGrid: 0, startSoc: null, endSoc: 0 };
+          return days[key];
+        }
+
+        for (let i = 0; i < intervals.length - 1; i++) {
+          const current = intervals[i];
+          const next = intervals[i + 1];
+          const hours = next.time > current.time ? (next.time - current.time) / 3600000 : 1;
+          const day = getDay(dateKey(current.time));
+          if (day.startSoc === null) day.startSoc = soc;
+          day.generated += current.gen;
+          day.consumed += current.cons;
+
+          const startSoc = soc;
+          let availablePv = current.gen;
+          let batteryCharge = 0;
+          const chargeSpace = Math.max(0, capacity - soc);
+          if (chargeSpace > 0 && availablePv > 0 && chargeEfficiency > 0) {
+            const maxStorable = Math.max(0, maxChargePerHour * hours);
+            let pvNeeded = Math.min(availablePv, maxStorable / chargeEfficiency);
+            let stored = Math.min(pvNeeded * chargeEfficiency, chargeSpace, maxStorable);
+            pvNeeded = stored / chargeEfficiency;
+            batteryCharge = stored;
+            soc += stored;
+            availablePv -= pvNeeded;
+          }
+
+          let remainingConsumption = current.cons;
+          const pvUsedForConsumption = Math.min(availablePv, remainingConsumption);
+          remainingConsumption -= pvUsedForConsumption;
+          const feedToGrid = Math.max(0, availablePv - pvUsedForConsumption);
+          let batterySupplied = 0;
+          if (DISCHARGE_EFFICIENCY > 0 && soc > 0 && remainingConsumption > 0) {
+            const maxFromSoc = soc * DISCHARGE_EFFICIENCY;
+            const maxThisInterval = maxDischargePerHour * hours;
+            batterySupplied = Math.min(remainingConsumption, maxFromSoc, maxThisInterval);
+            soc = Math.max(0, soc - batterySupplied / DISCHARGE_EFFICIENCY);
+          }
+          day.battery += batterySupplied;
+          day.solarUsed += pvUsedForConsumption;
+          day.batteryCharge += batteryCharge;
+          day.grid += remainingConsumption - batterySupplied;
+          day.feedToGrid += feedToGrid;
+          day.endSoc = soc;
+          output.push({
+            time: current.time,
+            endTime: next.time,
+            generated: current.gen,
+            consumed: current.cons,
+            battery: batterySupplied,
+            solarUsed: pvUsedForConsumption,
+            batteryCharge,
+            grid: remainingConsumption - batterySupplied,
+            feedToGrid,
+            startSoc,
+            endSoc: soc
+          });
+        }
+
+        if (intervals.length) {
+          const lastDay = getDay(dateKey(intervals[intervals.length - 1].time));
+          if (lastDay.startSoc === null) lastDay.startSoc = soc;
+          lastDay.endSoc = soc;
+        }
+        return { intervals: output, days };
+      }
+
+      function setEnabled(enabled) {
+        controls.forEach((id) => { byId(id).disabled = !enabled; });
+      }
+
+      function sum(items, field) {
+        return items.reduce((total, item) => total + (Number(item[field]) || 0), 0);
+      }
+
+      function render() {
+        if (!state.intervals.length) return;
+        const capacity = Number(byId("capacity").value);
+        const price = Number(byId("price").value);
+        if (!Number.isFinite(capacity) || capacity <= 0 || !Number.isFinite(price) || price < 0) {
+          setStatus("Enter a battery capacity above 0 and a non-negative electricity price.", true);
+          return;
+        }
+        const result = simulate(state.intervals, capacity);
+        state.days = result.days;
+        const mode = byId("period").value;
+        const selected = byId("selectedDate").value;
+        if (!selected) return;
+
+        let chartItems;
+        let title;
+        let description;
+        if (mode === "day") {
+          chartItems = result.intervals.filter((item) => dateKey(item.time) === selected);
+          title = "Energy flows · " + selected;
+          description = "Consumption sources are stacked; battery charge is separate and grid export is below zero.";
+        } else {
+          const monthPrefix = selected.slice(0, 7);
+          const yearPrefix = selected.slice(0, 4);
+          const daily = Object.keys(result.days).sort().filter((key) =>
+            mode === "month" ? key.slice(0, 7) === monthPrefix : key.slice(0, 4) === yearPrefix
+          ).map((key) => ({ label: key, ...result.days[key] }));
+
+          const grouped = new Map();
+          for (const day of daily) {
+            const key = mode === "month" ? day.label : day.label.slice(0, 7);
+            if (!grouped.has(key)) grouped.set(key, { label: key, generated: 0, consumed: 0, grid: 0, battery: 0, solarUsed: 0, batteryCharge: 0, feedToGrid: 0, startSoc: day.startSoc, endSoc: day.endSoc });
+            const item = grouped.get(key);
+            item.generated += day.generated;
+            item.consumed += day.consumed;
+            item.grid += day.grid;
+            item.battery += day.battery;
+            item.solarUsed += day.solarUsed;
+            item.batteryCharge += day.batteryCharge;
+            item.feedToGrid += day.feedToGrid;
+            item.endSoc = day.endSoc;
+          }
+          chartItems = Array.from(grouped.values());
+          title = mode === "month" ? "Energy flows · " + monthPrefix : "Energy flows · " + yearPrefix;
+          description = mode === "month"
+            ? "Daily totals; consumption sources are stacked, battery charge is separate, and grid export is below zero."
+            : "Monthly totals; consumption sources are stacked, battery charge is separate, and grid export is below zero.";
+        }
+
+        byId("energyTitle").textContent = title;
+        byId("energyDescription").textContent = description;
+        const allData = Object.values(result.days);
+        const allBatteryEnergy = sum(allData, "battery");
+        byId("allSolarGenerated").textContent = sum(allData, "generated").toFixed(1);
+        byId("allConsumed").textContent = sum(allData, "consumed").toFixed(1);
+        byId("allGridImport").textContent = sum(allData, "grid").toFixed(1);
+        byId("allBatteryEnergy").textContent = allBatteryEnergy.toFixed(1);
+        byId("allBatteryCycles").textContent = (allBatteryEnergy / DISCHARGE_EFFICIENCY / capacity).toFixed(2);
+        byId("allFeedToGrid").textContent = sum(allData, "feedToGrid").toFixed(1);
+        byId("allSavings").textContent = "€" + (allBatteryEnergy * price).toFixed(2);
+        byId("allSavingsNote").textContent = allBatteryEnergy.toFixed(1) + " kWh supplied × €" + price.toFixed(2) + "/kWh";
+        byId("generatedTotal").textContent = sum(chartItems, "generated").toFixed(1);
+        byId("consumedTotal").textContent = sum(chartItems, "consumed").toFixed(1);
+        byId("gridTotal").textContent = sum(chartItems, "grid").toFixed(1);
+        const batteryEnergy = sum(chartItems, "battery");
+        byId("batteryEnergyTotal").textContent = batteryEnergy.toFixed(1);
+        byId("batteryCyclesTotal").textContent = (batteryEnergy / DISCHARGE_EFFICIENCY / capacity).toFixed(2);
+        byId("feedToGridTotal").textContent = sum(chartItems, "feedToGrid").toFixed(1);
+        byId("savingsTotal").textContent = "€" + (batteryEnergy * price).toFixed(2);
+        byId("savingsNote").textContent = batteryEnergy.toFixed(1) + " kWh supplied × €" + price.toFixed(2) + "/kWh";
+
+        const labels = chartItems.map((item) => {
+          if (item.label) return mode === "month" ? item.label.slice(-2) : item.label.slice(5);
+          return new Date(item.time).toISOString().slice(11, 16);
+        });
+        drawBarChart(byId("energyChart"), labels, [
+          { name: "Energy used from grid", stack: "consumption", color: colors.grid, values: chartItems.map((item) => item.grid) },
+          { name: "Energy used from solar", stack: "consumption", color: colors.solarUsed, values: chartItems.map((item) => item.solarUsed) },
+          { name: "Energy used from battery", stack: "consumption", color: colors.battery, values: chartItems.map((item) => item.battery) },
+          { name: "Energy to battery", stack: "battery-charge", color: colors.batteryCharge, values: chartItems.map((item) => item.batteryCharge) },
+          { name: "Feed to grid", stack: "grid-export", color: colors.feedToGrid, values: chartItems.map((item) => -item.feedToGrid) }
+        ]);
+        drawBarChart(byId("socChart"), labels, [
+          { name: "State of charge", color: colors.battery, values: chartItems.map((item) => item.endSoc) }
+        ], { minValue: 0, maxValue: capacity * 1.12, referenceLine: capacity });
+
+        const dateKeys = Object.keys(result.days).sort();
+        const range = dateKeys.length ? dateKeys[0] + " to " + dateKeys[dateKeys.length - 1] : "No intervals";
+        setStatus(state.fileName + " · " + state.intervals.length.toLocaleString() + " meter intervals · data range " + range, false);
+      }
+
+      function drawBarChart(canvas, labels, datasets, options) {
+        options = options || {};
+        const rect = canvas.getBoundingClientRect();
+        const ratio = window.devicePixelRatio || 1;
+        const width = Math.max(280, rect.width);
+        const height = Math.max(220, rect.height);
+        canvas.width = Math.round(width * ratio);
+        canvas.height = Math.round(height * ratio);
+        const ctx = canvas.getContext("2d");
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+
+        const margin = { top: 12, right: 12, bottom: 34, left: 48 };
+        const plotWidth = width - margin.left - margin.right;
+        const plotHeight = height - margin.top - margin.bottom;
+        const stackNames = Array.from(new Set(datasets.map((set) => set.stack || set.name)));
+        const stackTotals = labels.map((_, index) => {
+          const totals = new Map(stackNames.map((name) => [name, { positive: 0, negative: 0 }]));
+          datasets.forEach((set) => {
+            const value = Number(set.values[index]);
+            if (!Number.isFinite(value)) return;
+            const total = totals.get(set.stack || set.name);
+            if (value >= 0) total.positive += value;
+            else total.negative += value;
+          });
+          return Array.from(totals.values());
+        }).flat();
+        const dataMin = stackTotals.length ? Math.min(0, ...stackTotals.map((total) => total.negative)) : 0;
+        const dataMax = stackTotals.length ? Math.max(1, ...stackTotals.map((total) => total.positive)) : 1;
+        const dataRange = Math.max(1, dataMax - dataMin);
+        const minValue = options.minValue !== undefined ? options.minValue : (dataMin < 0 ? dataMin - dataRange * 0.08 : 0);
+        const maxValue = options.maxValue !== undefined ? options.maxValue : dataMax + dataRange * 0.08;
+        const valueRange = Math.max(1, maxValue - minValue);
+        const yFor = (value) => margin.top + plotHeight * (maxValue - value) / valueRange;
+        const zeroY = yFor(0);
+        const steps = 4;
+        ctx.font = "11px system-ui, sans-serif";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        for (let i = 0; i <= steps; i++) {
+          const y = margin.top + (plotHeight * i / steps);
+          const value = maxValue - valueRange * i / steps;
+          ctx.strokeStyle = Math.abs(value) < valueRange / steps / 2 ? "#526174" : colors.gridline;
+          ctx.lineWidth = Math.abs(value) < valueRange / steps / 2 ? 1.5 : 1;
+          ctx.beginPath();
+          ctx.moveTo(margin.left, y);
+          ctx.lineTo(width - margin.right, y);
+          ctx.stroke();
+          ctx.fillStyle = colors.axis;
+          ctx.fillText(value === 0 ? "0" : value.toFixed(Math.abs(value) < 10 ? 1 : 0), margin.left - 8, y);
+        }
+
+        const count = Math.max(1, labels.length);
+        const groupWidth = plotWidth / count;
+        const barGap = Math.min(2, groupWidth * 0.025);
+        const barWidth = Math.max(1, Math.min(22, (groupWidth * 0.78 - barGap * Math.max(0, stackNames.length - 1)) / Math.max(1, stackNames.length)));
+        const barsWidth = barWidth * stackNames.length + barGap * Math.max(0, stackNames.length - 1);
+        for (let index = 0; index < labels.length; index++) {
+          const groupLeft = margin.left + groupWidth * index + (groupWidth - barsWidth) / 2;
+          stackNames.forEach((stackName, stackIndex) => {
+            let positiveTotal = 0;
+            let negativeTotal = 0;
+            const x = groupLeft + stackIndex * (barWidth + barGap);
+            datasets.filter((set) => (set.stack || set.name) === stackName).forEach((set) => {
+              const value = Number(set.values[index]);
+              if (!Number.isFinite(value) || value === 0) return;
+              let top;
+              let bottom;
+              if (value > 0) {
+                top = yFor(positiveTotal + value);
+                bottom = yFor(positiveTotal);
+                positiveTotal += value;
+              } else {
+                top = yFor(negativeTotal);
+                bottom = yFor(negativeTotal + value);
+                negativeTotal += value;
+              }
+              ctx.fillStyle = set.color;
+              ctx.fillRect(x, Math.min(top, bottom), barWidth, Math.max(1, Math.abs(bottom - top)));
+            });
+          });
+        }
+
+        if (Number.isFinite(options.referenceLine)) {
+          const referenceY = yFor(options.referenceLine);
+          ctx.strokeStyle = "#738093";
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([5, 5]);
+          ctx.beginPath();
+          ctx.moveTo(margin.left, referenceY);
+          ctx.lineTo(width - margin.right, referenceY);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        ctx.fillStyle = colors.axis;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        const tickCount = Math.min(6, labels.length);
+        for (let i = 0; i < tickCount; i++) {
+          const index = tickCount === 1 ? 0 : Math.round((labels.length - 1) * i / (tickCount - 1));
+          const x = margin.left + groupWidth * (index + 0.5);
+          ctx.fillText(labels[index] || "", x, height - margin.bottom + 10);
+        }
+      }
+
+      byId("jsonFile").addEventListener("change", async (event) => {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        setStatus("Reading and simulating " + file.name + "…", false);
+        try {
+          const records = JSON.parse(await file.text());
+          const intervals = parseRecords(records);
+          if (intervals.length < 2) throw new Error("Not enough valid meter readings were found. Check that the JSON contains both configured measurements and timestamps.");
+          state.fileName = file.name;
+          state.intervals = intervals;
+          const dates = intervals.map((item) => dateKey(item.time));
+          byId("selectedDate").value = dates[dates.length - 1];
+          setEnabled(true);
+          render();
+        } catch (error) {
+          state.intervals = [];
+          setEnabled(false);
+          ["generatedTotal", "consumedTotal", "gridTotal", "savingsTotal"].forEach((id) => {
+            byId(id).textContent = "—";
+          });
+          ["allSolarGenerated", "allConsumed", "allGridImport", "allSavings", "allBatteryEnergy", "allBatteryCycles", "allFeedToGrid", "batteryEnergyTotal", "batteryCyclesTotal", "feedToGridTotal"].forEach((id) => {
+            byId(id).textContent = "—";
+          });
+          byId("savingsNote").textContent = "Battery energy used × electricity price";
+          byId("allSavingsNote").textContent = "Battery energy used × electricity price";
+          byId("energyTitle").textContent = "Energy flows";
+          byId("energyDescription").textContent = "Load a JSON file to see the selected period.";
+          drawBarChart(byId("energyChart"), [], []);
+          drawBarChart(byId("socChart"), [], []);
+          setStatus("Could not load this file: " + error.message, true);
+        }
+      });
+
+      ["capacity", "price", "period", "selectedDate"].forEach((id) => {
+        byId(id).addEventListener("input", render);
+        byId(id).addEventListener("change", render);
+      });
+
+      function movePeriod(direction) {
+        const date = new Date(byId("selectedDate").value + "T00:00:00Z");
+        const mode = byId("period").value;
+        if (mode === "day") date.setUTCDate(date.getUTCDate() + direction);
+        else if (mode === "month") {
+          date.setUTCDate(1);
+          date.setUTCMonth(date.getUTCMonth() + direction);
+        } else {
+          date.setUTCDate(1);
+          date.setUTCFullYear(date.getUTCFullYear() + direction);
+        }
+        byId("selectedDate").value = date.toISOString().slice(0, 10);
+        render();
+      }
+
+      byId("previous").addEventListener("click", () => movePeriod(-1));
+      byId("next").addEventListener("click", () => movePeriod(1));
+      window.addEventListener("resize", render);
+    }());
+  </script>
+</body>
+</html>
