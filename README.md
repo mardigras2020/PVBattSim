@@ -15,7 +15,8 @@ exporter, and a browser-based dashboard for exploring energy data.
 - Exports selected InfluxDB 1.x measurements to JSON.
 - Provides a local HTML dashboard with day, month, and year views, adjustable
   battery capacity and electricity price, energy charts, and estimated battery
-  cycles.
+  cycles. Full-history charts compare monthly or yearly energy flows, estimated
+  savings, and equivalent battery cycles.
 - Processes dashboard data in the browser; the selected JSON file is not
   uploaded to a server.
 
@@ -104,7 +105,15 @@ personal energy data local; do not commit them.
 
 ## Release notes
 
-### Initial project baseline (unreleased)
+### Unreleased
+
+- Added full-history monthly and yearly charts for consumption flows, estimated
+  savings, and equivalent battery cycles.
+- Stacked grid imports, solar energy used by the home, and battery supply to
+  show the consumption breakdown without double-counting total consumption.
+- Displayed grid exports below zero in the full-history energy chart.
+
+### Initial project baseline
 
 - Added the Python battery simulation and daily/hourly CSV exports.
 - Added an InfluxDB 1.x JSON data exporter.

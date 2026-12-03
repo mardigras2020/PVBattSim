@@ -342,6 +342,57 @@
         </div>
       </article>
     </section>
+    <section class="toolbar" aria-label="Full history chart controls">
+      <div>
+        <h2>Full simulation history</h2>
+        <p class="chart-description">Compare energy flows, savings, and battery cycles across the complete data range.</p>
+      </div>
+      <label class="field" for="historyPeriod">
+        <span>History interval</span>
+        <select id="historyPeriod" disabled>
+          <option value="month">Monthly</option>
+          <option value="year">Yearly</option>
+        </select>
+      </label>
+    </section>
+    <section class="charts" aria-label="Full simulation history charts">
+      <article class="chart-card">
+        <div class="chart-heading">
+          <div>
+            <h2 id="historyEnergyTitle">Energy flows by month</h2>
+            <p class="chart-description">Consumption is stacked by source; grid exports are below zero.</p>
+          </div>
+          <span class="pill">kWh</span>
+        </div>
+        <div class="chart-wrap"><canvas id="historyEnergyChart" aria-label="Full-history chart of energy flows by month"></canvas></div>
+        <div class="legend" aria-hidden="true">
+          <span class="legend-item"><i class="legend-dot" style="background:var(--orange)"></i>Grid import</span>
+          <span class="legend-item"><i class="legend-dot" style="background:var(--green)"></i>Solar used for consumption</span>
+          <span class="legend-item"><i class="legend-dot" style="background:var(--purple)"></i>Energy from battery</span>
+          <span class="legend-item"><i class="legend-dot" style="background:#ef8fcb"></i>Feed to grid (negative)</span>
+        </div>
+      </article>
+      <article class="chart-card">
+        <div class="chart-heading">
+          <div>
+            <h2 id="historySavingsTitle">Estimated savings by month</h2>
+            <p class="chart-description">Battery energy supplied to consumption multiplied by the selected electricity price.</p>
+          </div>
+          <span class="pill">EUR</span>
+        </div>
+        <div class="chart-wrap"><canvas id="historySavingsChart" aria-label="Full-history chart of estimated savings by month"></canvas></div>
+      </article>
+      <article class="chart-card">
+        <div class="chart-heading">
+          <div>
+            <h2 id="historyCyclesTitle">Battery cycles by month</h2>
+            <p class="chart-description">Equivalent full cycles calculated using battery capacity and discharge efficiency.</p>
+          </div>
+          <span class="pill">cycles</span>
+        </div>
+        <div class="chart-wrap"><canvas id="historyCyclesChart" aria-label="Full-history chart of equivalent battery cycles by month"></canvas></div>
+      </article>
+    </section>
     <p class="footer-note">Savings are an estimate based on battery energy delivered to consumption and the price entered above. Battery simulation uses 90% charge/discharge efficiency and the existing 2.0 / 0.8 kWh-per-hour charge/discharge limits.</p>
   </main>
 
@@ -361,7 +412,7 @@
       };
       const DISCHARGE_EFFICIENCY = 0.9;
       const state = { intervals: [], days: {}, fileName: "" };
-      const controls = ["capacity", "price", "period", "selectedDate", "previous", "next"];
+      const controls = ["capacity", "price", "period", "selectedDate", "previous", "next", "historyPeriod"];
 
       function setStatus(message, isError) {
         const status = byId("status");
@@ -506,6 +557,28 @@
         return items.reduce((total, item) => total + (Number(item[field]) || 0), 0);
       }
 
+      function aggregateHistory(days, mode) {
+        const grouped = new Map();
+        Object.keys(days).sort().forEach((date) => {
+          const label = mode === "month" ? date.slice(0, 7) : date.slice(0, 4);
+          if (!grouped.has(label)) {
+            grouped.set(label, {
+              label,
+              grid: 0,
+              solarUsed: 0,
+              battery: 0,
+              feedToGrid: 0
+            });
+          }
+          const period = grouped.get(label);
+          period.grid += days[date].grid;
+          period.solarUsed += days[date].solarUsed;
+          period.battery += days[date].battery;
+          period.feedToGrid += days[date].feedToGrid;
+        });
+        return Array.from(grouped.values());
+      }
+
       function render() {
         if (!state.intervals.length) return;
         const capacity = Number(byId("capacity").value);
@@ -591,6 +664,29 @@
         drawBarChart(byId("socChart"), labels, [
           { name: "State of charge", color: colors.battery, values: chartItems.map((item) => item.endSoc) }
         ], { minValue: 0, maxValue: capacity * 1.12, referenceLine: capacity });
+
+        const historyMode = byId("historyPeriod").value;
+        const historyItems = aggregateHistory(result.days, historyMode);
+        const historyUnit = historyMode === "month" ? "month" : "year";
+        const historyLabels = historyItems.map((item) => item.label);
+        byId("historyEnergyTitle").textContent = "Energy flows by " + historyUnit;
+        byId("historySavingsTitle").textContent = "Estimated savings by " + historyUnit;
+        byId("historyCyclesTitle").textContent = "Battery cycles by " + historyUnit;
+        byId("historyEnergyChart").setAttribute("aria-label", "Full-history chart of energy flows by " + historyUnit);
+        byId("historySavingsChart").setAttribute("aria-label", "Full-history chart of estimated savings by " + historyUnit);
+        byId("historyCyclesChart").setAttribute("aria-label", "Full-history chart of equivalent battery cycles by " + historyUnit);
+        drawBarChart(byId("historyEnergyChart"), historyLabels, [
+          { name: "Grid import", stack: "consumption", color: colors.grid, values: historyItems.map((item) => item.grid) },
+          { name: "Solar used for consumption", stack: "consumption", color: colors.solarUsed, values: historyItems.map((item) => item.solarUsed) },
+          { name: "Energy from battery", stack: "consumption", color: colors.battery, values: historyItems.map((item) => item.battery) },
+          { name: "Feed to grid", color: colors.feedToGrid, values: historyItems.map((item) => -item.feedToGrid) }
+        ]);
+        drawBarChart(byId("historySavingsChart"), historyLabels, [
+          { name: "Estimated savings", color: colors.battery, values: historyItems.map((item) => item.battery * price) }
+        ]);
+        drawBarChart(byId("historyCyclesChart"), historyLabels, [
+          { name: "Equivalent battery cycles", color: colors.batteryCharge, values: historyItems.map((item) => item.battery / DISCHARGE_EFFICIENCY / capacity) }
+        ]);
 
         const dateKeys = Object.keys(result.days).sort();
         const range = dateKeys.length ? dateKeys[0] + " to " + dateKeys[dateKeys.length - 1] : "No intervals";
@@ -732,11 +828,20 @@
           byId("energyDescription").textContent = "Load a JSON file to see the selected period.";
           drawBarChart(byId("energyChart"), [], []);
           drawBarChart(byId("socChart"), [], []);
+          byId("historyEnergyTitle").textContent = "Energy flows by month";
+          byId("historySavingsTitle").textContent = "Estimated savings by month";
+          byId("historyCyclesTitle").textContent = "Battery cycles by month";
+          byId("historyEnergyChart").setAttribute("aria-label", "Full-history chart of energy flows by month");
+          byId("historySavingsChart").setAttribute("aria-label", "Full-history chart of estimated savings by month");
+          byId("historyCyclesChart").setAttribute("aria-label", "Full-history chart of equivalent battery cycles by month");
+          drawBarChart(byId("historyEnergyChart"), [], []);
+          drawBarChart(byId("historySavingsChart"), [], []);
+          drawBarChart(byId("historyCyclesChart"), [], []);
           setStatus("Could not load this file: " + error.message, true);
         }
       });
 
-      ["capacity", "price", "period", "selectedDate"].forEach((id) => {
+      ["capacity", "price", "period", "selectedDate", "historyPeriod"].forEach((id) => {
         byId(id).addEventListener("input", render);
         byId(id).addEventListener("change", render);
       });
