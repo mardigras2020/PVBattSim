@@ -102,6 +102,20 @@
       margin-bottom: 20px;
     }
 
+    .battery-parameters {
+      flex: 1 1 100%;
+      min-width: 0;
+      padding: 12px 14px 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .battery-parameters legend {
+      padding: 0 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
     .controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
     .field { display: grid; gap: 6px; min-width: 150px; }
     .field label { color: var(--muted); font-size: 12px; }
@@ -128,6 +142,8 @@
     .summary-section { margin: 4px 0 20px; }
     .summary-section-title { margin: 0 0 10px 2px; font-size: 16px; }
     .summary-section .metrics { margin-bottom: 0; }
+    .summary-section .charts { margin-top: 16px; }
+    .selected-period-controls { margin-top: 20px; }
 
     .metrics {
       display: grid;
@@ -242,106 +258,32 @@
     </section>
 
     <section class="panel toolbar" aria-label="Dashboard controls">
-      <div class="controls">
-        <div class="field">
-          <label for="capacity">Battery capacity (kWh)</label>
-          <input id="capacity" type="number" min="0.1" max="1000" step="0.1" value="7.5" disabled>
+      <fieldset class="battery-parameters">
+        <legend>Battery parameters</legend>
+        <div class="controls">
+          <div class="field">
+            <label for="capacity">Battery capacity (kWh)</label>
+            <input id="capacity" type="number" min="0.1" max="1000" step="0.1" value="5.0" disabled>
+          </div>
+          <div class="field">
+            <label for="maxChargePower">Max charge power (kW)</label>
+            <input id="maxChargePower" type="number" min="0" max="1000" step="0.1" value="2" disabled>
+          </div>
+          <div class="field">
+            <label for="maxDischargePower">Max discharge power (kW)</label>
+            <input id="maxDischargePower" type="number" min="0" max="1000" step="0.1" value="0.8" disabled>
+          </div>
         </div>
+      </fieldset>
+      <div class="controls">
         <div class="field">
           <label for="price">Electricity price (€/kWh)</label>
           <input id="price" type="number" min="0" max="1000" step="0.01" value="0.25" disabled>
-        </div>
-        <div class="field">
-          <label for="period">View</label>
-          <select id="period" disabled>
-            <option value="day">Day</option>
-            <option value="month">Month</option>
-            <option value="year">Year</option>
-          </select>
-        </div>
-        <div class="date-controls">
-          <button id="previous" class="nav-button" type="button" aria-label="Previous period" disabled>‹</button>
-          <div class="field" id="dateField">
-            <label for="selectedDate">Selected date</label>
-            <input id="selectedDate" type="date" disabled>
-          </div>
-          <button id="next" class="nav-button" type="button" aria-label="Next period" disabled>›</button>
         </div>
       </div>
       <div id="status" class="status" role="status" aria-live="polite">Choose SimData.json or SimDataGrouped.json to begin. No data leaves this browser.</div>
     </section>
 
-    <section class="metrics" aria-label="Selected period totals">
-      <article class="metric generated">
-        <div class="metric-label">Solar generated</div>
-        <div class="metric-value" id="generatedTotal">—</div>
-        <div class="metric-note">kWh in selected period</div>
-      </article>
-      <article class="metric consumed">
-        <div class="metric-label">Energy consumed</div>
-        <div class="metric-value" id="consumedTotal">—</div>
-        <div class="metric-note">kWh in selected period</div>
-      </article>
-      <article class="metric grid">
-        <div class="metric-label">Grid import</div>
-        <div class="metric-value" id="gridTotal">—</div>
-        <div class="metric-note">kWh in selected period</div>
-      </article>
-      <article class="metric savings">
-        <div class="metric-label">Estimated savings</div>
-        <div class="metric-value" id="savingsTotal">—</div>
-        <div class="metric-note" id="savingsNote">Battery energy used × electricity price</div>
-      </article>
-      <article class="metric savings">
-        <div class="metric-label">Energy from battery</div>
-        <div class="metric-value" id="batteryEnergyTotal">—</div>
-        <div class="metric-note">kWh supplied to consumption</div>
-      </article>
-      <article class="metric consumed">
-        <div class="metric-label">Battery cycles</div>
-        <div class="metric-value" id="batteryCyclesTotal">—</div>
-        <div class="metric-note">Equivalent full cycles</div>
-      </article>
-      <article class="metric generated">
-        <div class="metric-label">Feed to grid</div>
-        <div class="metric-value" id="feedToGridTotal">—</div>
-        <div class="metric-note">kWh of surplus solar exported</div>
-      </article>
-    </section>
-
-    <section class="charts" aria-label="Energy charts">
-      <article class="chart-card">
-        <div class="chart-heading">
-          <div>
-            <h2 id="energyTitle">Energy flows</h2>
-            <p class="chart-description" id="energyDescription">Consumption sources are stacked; battery charge is separate and grid export is below zero.</p>
-          </div>
-          <span class="pill">kWh</span>
-        </div>
-        <div class="chart-wrap"><canvas id="energyChart" aria-label="Bar chart of energy used from grid, solar and battery, energy stored in the battery, and grid export"></canvas></div>
-        <div class="legend" aria-hidden="true">
-          <span class="legend-item"><i class="legend-dot" style="background:var(--orange)"></i>Energy used from grid</span>
-          <span class="legend-item"><i class="legend-dot" style="background:var(--green)"></i>Energy used from solar</span>
-          <span class="legend-item"><i class="legend-dot" style="background:var(--purple)"></i>Energy used from battery</span>
-          <span class="legend-item"><i class="legend-dot" style="background:var(--blue)"></i>Energy to battery</span>
-          <span class="legend-item"><i class="legend-dot" style="background:#ef8fcb"></i>Feed to grid (negative)</span>
-        </div>
-      </article>
-      <article class="chart-card">
-        <div class="chart-heading">
-          <div>
-            <h2>Battery state of charge</h2>
-            <p class="chart-description">Simulated charge level over the selected period.</p>
-          </div>
-          <span class="pill">kWh</span>
-        </div>
-        <div class="chart-wrap"><canvas id="socChart" aria-label="Bar chart of simulated battery state of charge"></canvas></div>
-        <div class="legend" aria-hidden="true">
-          <span class="legend-item"><i class="legend-dot" style="background:var(--purple)"></i>State of charge</span>
-          <span class="legend-item"><i class="legend-dot" style="background:#738093"></i>Capacity</span>
-        </div>
-      </article>
-    </section>
     <section class="toolbar" aria-label="Full history chart controls">
       <div>
         <h2>Full simulation history</h2>
@@ -393,7 +335,100 @@
         <div class="chart-wrap"><canvas id="historyCyclesChart" aria-label="Full-history chart of equivalent battery cycles by month"></canvas></div>
       </article>
     </section>
-    <p class="footer-note">Savings are an estimate based on battery energy delivered to consumption and the price entered above. Battery simulation uses 90% charge/discharge efficiency and the existing 2.0 / 0.8 kWh-per-hour charge/discharge limits.</p>
+    <section class="panel toolbar selected-period-controls" aria-label="Selected period controls">
+      <div class="controls">
+        <div class="field">
+          <label for="period">View</label>
+          <select id="period" disabled>
+            <option value="day">Day</option>
+            <option value="month">Month</option>
+            <option value="year">Year</option>
+          </select>
+        </div>
+        <div class="date-controls">
+          <button id="previous" class="nav-button" type="button" aria-label="Previous period" disabled>‹</button>
+          <div class="field" id="dateField">
+            <label for="selectedDate">Selected date</label>
+            <input id="selectedDate" type="date" disabled>
+          </div>
+          <button id="next" class="nav-button" type="button" aria-label="Next period" disabled>›</button>
+        </div>
+      </div>
+    </section>
+    <section class="summary-section" aria-label="Selected period details">
+      <h2 class="summary-section-title">Selected period statistics</h2>
+      <section class="metrics" aria-label="Selected period totals">
+        <article class="metric generated">
+          <div class="metric-label">Solar generated</div>
+          <div class="metric-value" id="generatedTotal">—</div>
+          <div class="metric-note">kWh in selected period</div>
+        </article>
+        <article class="metric consumed">
+          <div class="metric-label">Energy consumed</div>
+          <div class="metric-value" id="consumedTotal">—</div>
+          <div class="metric-note">kWh in selected period</div>
+        </article>
+        <article class="metric grid">
+          <div class="metric-label">Grid import</div>
+          <div class="metric-value" id="gridTotal">—</div>
+          <div class="metric-note">kWh in selected period</div>
+        </article>
+        <article class="metric savings">
+          <div class="metric-label">Estimated savings</div>
+          <div class="metric-value" id="savingsTotal">—</div>
+          <div class="metric-note" id="savingsNote">Battery energy used × electricity price</div>
+        </article>
+        <article class="metric savings">
+          <div class="metric-label">Energy from battery</div>
+          <div class="metric-value" id="batteryEnergyTotal">—</div>
+          <div class="metric-note">kWh supplied to consumption</div>
+        </article>
+        <article class="metric consumed">
+          <div class="metric-label">Battery cycles</div>
+          <div class="metric-value" id="batteryCyclesTotal">—</div>
+          <div class="metric-note">Equivalent full cycles</div>
+        </article>
+        <article class="metric generated">
+          <div class="metric-label">Feed to grid</div>
+          <div class="metric-value" id="feedToGridTotal">—</div>
+          <div class="metric-note">kWh of surplus solar exported</div>
+        </article>
+      </section>
+      <section class="charts" aria-label="Energy charts">
+        <article class="chart-card">
+          <div class="chart-heading">
+            <div>
+              <h2 id="energyTitle">Energy flows</h2>
+              <p class="chart-description" id="energyDescription">Consumption sources are stacked; battery charge is separate and grid export is below zero.</p>
+            </div>
+            <span class="pill">kWh</span>
+          </div>
+          <div class="chart-wrap"><canvas id="energyChart" aria-label="Bar chart of energy used from grid, solar and battery, energy stored in the battery, and grid export"></canvas></div>
+          <div class="legend" aria-hidden="true">
+            <span class="legend-item"><i class="legend-dot" style="background:var(--orange)"></i>Energy used from grid</span>
+            <span class="legend-item"><i class="legend-dot" style="background:var(--green)"></i>Energy used from solar</span>
+            <span class="legend-item"><i class="legend-dot" style="background:var(--purple)"></i>Energy used from battery</span>
+            <span class="legend-item"><i class="legend-dot" style="background:var(--blue)"></i>Energy to battery</span>
+            <span class="legend-item"><i class="legend-dot" style="background:#ef8fcb"></i>Feed to grid (negative)</span>
+          </div>
+        </article>
+        <article class="chart-card">
+          <div class="chart-heading">
+            <div>
+              <h2>Battery state of charge</h2>
+              <p class="chart-description">Simulated charge level over the selected period.</p>
+            </div>
+            <span class="pill">kWh</span>
+          </div>
+          <div class="chart-wrap"><canvas id="socChart" aria-label="Bar chart of simulated battery state of charge"></canvas></div>
+          <div class="legend" aria-hidden="true">
+            <span class="legend-item"><i class="legend-dot" style="background:var(--purple)"></i>State of charge</span>
+            <span class="legend-item"><i class="legend-dot" style="background:#738093"></i>Capacity</span>
+          </div>
+        </article>
+      </section>
+    </section>
+    <p class="footer-note">Savings are an estimate based on battery energy delivered to consumption and the price entered above. Battery simulation uses 90% charge/discharge efficiency and the capacity and power limits above.</p>
   </main>
 
   <script>
@@ -412,7 +447,7 @@
       };
       const DISCHARGE_EFFICIENCY = 0.9;
       const state = { intervals: [], days: {}, fileName: "" };
-      const controls = ["capacity", "price", "period", "selectedDate", "previous", "next", "historyPeriod"];
+      const controls = ["capacity", "maxChargePower", "maxDischargePower", "price", "period", "selectedDate", "previous", "next", "historyPeriod"];
 
       function setStatus(message, isError) {
         const status = byId("status");
@@ -473,13 +508,11 @@
           .sort((a, b) => a.time - b.time);
       }
 
-      function simulate(intervals, capacity) {
+      function simulate(intervals, capacity, maxChargePowerKw, maxDischargePowerKw) {
         const days = {};
         const output = [];
         let soc = 0;
         const chargeEfficiency = 0.9;
-        const maxChargePerHour = 2;
-        const maxDischargePerHour = 0.8;
 
         function getDay(key) {
           if (!days[key]) days[key] = { generated: 0, consumed: 0, grid: 0, battery: 0, solarUsed: 0, batteryCharge: 0, feedToGrid: 0, startSoc: null, endSoc: 0 };
@@ -500,7 +533,7 @@
           let batteryCharge = 0;
           const chargeSpace = Math.max(0, capacity - soc);
           if (chargeSpace > 0 && availablePv > 0 && chargeEfficiency > 0) {
-            const maxStorable = Math.max(0, maxChargePerHour * hours);
+            const maxStorable = Math.max(0, maxChargePowerKw * hours);
             let pvNeeded = Math.min(availablePv, maxStorable / chargeEfficiency);
             let stored = Math.min(pvNeeded * chargeEfficiency, chargeSpace, maxStorable);
             pvNeeded = stored / chargeEfficiency;
@@ -516,7 +549,7 @@
           let batterySupplied = 0;
           if (DISCHARGE_EFFICIENCY > 0 && soc > 0 && remainingConsumption > 0) {
             const maxFromSoc = soc * DISCHARGE_EFFICIENCY;
-            const maxThisInterval = maxDischargePerHour * hours;
+            const maxThisInterval = maxDischargePowerKw * hours;
             batterySupplied = Math.min(remainingConsumption, maxFromSoc, maxThisInterval);
             soc = Math.max(0, soc - batterySupplied / DISCHARGE_EFFICIENCY);
           }
@@ -581,13 +614,18 @@
 
       function render() {
         if (!state.intervals.length) return;
-        const capacity = Number(byId("capacity").value);
-        const price = Number(byId("price").value);
-        if (!Number.isFinite(capacity) || capacity <= 0 || !Number.isFinite(price) || price < 0) {
-          setStatus("Enter a battery capacity above 0 and a non-negative electricity price.", true);
+        const capacity = byId("capacity").valueAsNumber;
+        const maxChargePowerKw = byId("maxChargePower").valueAsNumber;
+        const maxDischargePowerKw = byId("maxDischargePower").valueAsNumber;
+        const price = byId("price").valueAsNumber;
+        if (!Number.isFinite(capacity) || capacity <= 0
+          || !Number.isFinite(maxChargePowerKw) || maxChargePowerKw < 0
+          || !Number.isFinite(maxDischargePowerKw) || maxDischargePowerKw < 0
+          || !Number.isFinite(price) || price < 0) {
+          setStatus("Enter a battery capacity above 0 and non-negative power limits and electricity price.", true);
           return;
         }
-        const result = simulate(state.intervals, capacity);
+        const result = simulate(state.intervals, capacity, maxChargePowerKw, maxDischargePowerKw);
         state.days = result.days;
         const mode = byId("period").value;
         const selected = byId("selectedDate").value;
@@ -841,7 +879,7 @@
         }
       });
 
-      ["capacity", "price", "period", "selectedDate", "historyPeriod"].forEach((id) => {
+      ["capacity", "maxChargePower", "maxDischargePower", "price", "period", "selectedDate", "historyPeriod"].forEach((id) => {
         byId(id).addEventListener("input", render);
         byId(id).addEventListener("change", render);
       });
